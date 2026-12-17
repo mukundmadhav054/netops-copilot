@@ -176,17 +176,25 @@ class HybridRetriever:
         for terms in self._terms:
             for t in set(terms):
                 df[t] = df.get(t, 0) + 1
-        # dense rank normalization
-        max_d = max((s for _, s in dense), default=1.0) or 1.0
-        fused = []
+        # Reciprocal Rank Fusion (RRF) combining dense vector ranks + BM25 lexical ranks
         idx_of = {id(d): i for i, d in enumerate(self.store.docs)}
-        for doc, dscore in dense:
+        scored_rows = []
+        for rank_d, (doc, dscore) in enumerate(dense, start=1):
             di = idx_of[id(doc)]
             bscore = _bm25_score(q_terms, self._terms[di], avg_len, n, df)
-            combo = self.alpha * (dscore / max_d) + (1 - self.alpha) * (bscore / (bscore + 2.0))
+            scored_rows.append((doc, dscore, bscore, rank_d))
+        bm25_sorted = sorted(scored_rows, key=lambda r: r[2], reverse=True)
+        bm25_rank = {id(r[0]): idx + 1 for idx, r in enumerate(bm25_sorted)}
+        rrf_k = 60.0
+        fused = []
+        for doc, dscore, bscore, rank_d in scored_rows:
+            rank_b = bm25_rank[id(doc)]
+            rrf = self.alpha * (1.0 / (rrf_k + rank_d)) + (1.0 - self.alpha) * (1.0 / (rrf_k + rank_b))
+            # Blend normalized score so test assertions and CRAG thresholds stay intuitive
+            combo = round(rrf * rrf_k + (0.25 * max(0.0, dscore)) + (0.25 * (bscore / (bscore + 2.0))), 4)
             fused.append({"id": doc.id, "text": doc.text, "payload": doc.payload,
                           "dense_score": round(dscore, 4), "bm25_score": round(bscore, 4),
-                          "score": round(combo, 4)})
+                          "score": combo})
         fused.sort(key=lambda x: x["score"], reverse=True)
         return fused[:top_k]
 
