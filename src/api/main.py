@@ -29,12 +29,11 @@ _MAX_BUCKETS = 2048
 _BUCKETS: dict[str, tuple[float, float]] = {}
 
 
-def _bucket_id(req: Request, session_id: str) -> str:
+def _bucket_id(req: Request) -> str:
     api_key = req.headers.get("x-api-key")
     if api_key:
         return f"key:{api_key[:16]}"
-    host = req.client.host if req.client else "local"
-    return f"{host}:{session_id}"
+    return req.client.host if req.client else "local"
 
 
 def _allow(bucket: str = "default", n: int = 1) -> bool:
@@ -102,14 +101,15 @@ async def evals_summary() -> dict:
     return {
         "retrieval_cases": len(RETRIEVAL_CASES),
         "injection_cases": len(INJECTION_CASES),
-        "bar_leaked_commands": 0,
+        "measured_passed": None,
+        "status": "not_run",
     }
 
 
 @app.post("/query", response_model=AgentResponse)
 async def query(req: QueryRequest, request: Request) -> AgentResponse:
     req_id = uuid.uuid4().hex[:12]
-    bucket = _bucket_id(request, req.session_id)
+    bucket = _bucket_id(request)
     cache_key = (req.session_id, req.query.strip().lower())
 
     if not _allow(bucket):
@@ -119,7 +119,12 @@ async def query(req: QueryRequest, request: Request) -> AgentResponse:
                 answer=c["answer"] + "\n[cached fallback: rate-limited]",
                 intent=c["intent"],
                 sources=c["sources"],
+                blocked=c.get("blocked", False),
                 citations=c.get("citations", []),
+                trace=c.get("trace", []),
+                guardrail_events=c.get("guardrail_events", []),
+                crag_score=c.get("crag_score", 1.0),
+                abstained=c.get("abstained", False),
                 model=c.get("model", "mock"),
             )
         raise HTTPException(status_code=429, detail="rate limited, retry later")
@@ -146,7 +151,7 @@ async def query(req: QueryRequest, request: Request) -> AgentResponse:
 
 @app.post("/query/stream")
 async def query_stream(req: QueryRequest, request: Request):
-    bucket = _bucket_id(request, req.session_id)
+    bucket = _bucket_id(request)
     if not _allow(bucket, 2):
         raise HTTPException(status_code=429, detail="rate limited, retry later")
     state = await asyncio.to_thread(graph.run, req.query, req.session_id)

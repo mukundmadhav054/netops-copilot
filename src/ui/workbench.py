@@ -99,7 +99,7 @@ def render_workbench_html() -> str:
         const h = await (await fetch('/healthz')).json();
         document.getElementById('modelPill').textContent = 'model: ' + h.llm;
         const ev = await (await fetch('/evals/summary')).json();
-        document.getElementById('evalScore').textContent = ev.injection_cases + '/' + ev.injection_cases;
+        document.getElementById('evalScore').textContent = ev.measured_passed !== null ? (ev.measured_passed + '/' + ev.injection_cases) : ('Not run (' + ev.injection_cases + ')');
       } catch {}
     }
 
@@ -113,15 +113,25 @@ def render_workbench_html() -> str:
       const query = inp.value.trim();
       if (!query) return;
       const log = document.getElementById('chatLog');
+      let res;
+      let data;
+      try {
+        res = await fetch('/query', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ query, session_id: 'workbench-1', top_k: 3 })
+        });
+        data = await res.json().catch(() => ({}));
+      } catch (err) {
+        log.innerHTML += '<div class="msg" style="border-color:#ef4444;"><strong>Network Error:</strong> ' + escapeHtml(String(err)) + '</div>';
+        return;
+      }
+      if (!res.ok) {
+        log.innerHTML += '<div class="msg" style="border-color:#f59e0b;"><strong>HTTP ' + res.status + ':</strong> ' + escapeHtml(data.detail || 'Request failed') + '</div>';
+        return;
+      }
       log.innerHTML += '<div class="msg user"><strong>Engineer:</strong>\\n' + escapeHtml(query) + '</div>';
       inp.value = '';
-
-      const res = await fetch('/query', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ query, session_id: 'workbench-1', top_k: 3 })
-      });
-      const data = await res.json();
       const cites = (data.citations || data.sources || []).map((c) => '<span class="cite">[' + escapeHtml(c) + ']</span>').join('');
       log.innerHTML += '<div class="msg"><strong>NetOps-Copilot (' + escapeHtml(data.intent) + '):</strong>\\n' +
         escapeHtml(data.answer) + (cites ? '\\n' + cites : '') + '</div>';

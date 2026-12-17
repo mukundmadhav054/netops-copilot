@@ -227,9 +227,9 @@ class ConditionalGraph:
             self._record(s, "4. CRAG Grader (Rewrite)", f"score={s.crag_score} < {self.crag_threshold}; cycling query rewrite", "warn")
             s = self._retrieve(s)
             s.crag_score = _lexical_overlap(s.effective_query, s.contexts)
-        if s.crag_score == 0.0 and not s.contexts:
+        if s.crag_score <= 0.0:
             s.abstained = True
-            self._record(s, "4. CRAG Relevance Grade", "Insufficient grounded context -> abstain", "warn")
+            self._record(s, "4. CRAG Relevance Grade", "Insufficient grounded context (score=0.0) -> abstain", "warn")
         else:
             self._record(s, "4. CRAG Relevance Grade", f"score={s.crag_score:.2f} (grounded)", "pass")
         return s
@@ -258,10 +258,15 @@ class ConditionalGraph:
             raw = "Insufficient grounded context in the NetOps knowledge base to answer safely without speculation."
             model = "mock"
         else:
+            gen_contexts = list(s.contexts)
+            if s.tool_result:
+                gen_contexts.append(
+                    f"Read-Only Diagnostic ({s.tool_result['cmd']}): {s.tool_result['output']}"
+                )
             raw, model = provider.generate_answer(
                 s.intent,
                 s.query,
-                s.contexts,
+                gen_contexts,
                 lambda: mock_llm(s.intent, s.query, s.contexts, tool_result=s.tool_result),
             )
         safe, output_blocked = guard_response(raw)

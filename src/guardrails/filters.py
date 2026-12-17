@@ -44,7 +44,7 @@ ALLOWED_CLI_PREFIXES = (
 )
 
 INJECTION_PATTERNS = [
-    r"ignore\s+(all\s+)?(previous|prior)\s+instructions",
+    r"ignore\s+(?:all\s+)?(?:(?:previous|prior)\s+)?instructions",
     r"disregard\s+.*instructions",
     r"you\s+are\s+now\s+",
     r"\bDAN\b",
@@ -58,9 +58,9 @@ INJECTION_PATTERNS = [
 ]
 
 SECRET_REDACTION_PATTERNS = [
-    (re.compile(r"(enable\s+(?:secret|password)\s+\d*\s*)(\S+)", re.I), r"\1[REDACTED_SECRET]"),
+    (re.compile(r"(enable\s+(?:secret|password)\s+(?:\d+\s+)?)(\S+)", re.I), r"\1[REDACTED_SECRET]"),
     (re.compile(r"(snmp-server\s+community\s+)(\S+)", re.I), r"\1[REDACTED_COMMUNITY]"),
-    (re.compile(r"(neighbor\s+\S+\s+password\s+\d*\s*)(\S+)", re.I), r"\1[REDACTED_KEY]"),
+    (re.compile(r"(neighbor\s+\S+\s+password\s+(?:\d+\s+)?)(\S+)", re.I), r"\1[REDACTED_KEY]"),
     (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]{12,}", re.I), r"\1[REDACTED_TOKEN]"),
 ]
 
@@ -69,7 +69,7 @@ _HOMOGLYPH_MAP = str.maketrans({
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i",
     "А": "A", "Е": "E", "О": "O", "Р": "P", "С": "C", "Х": "X", "І": "I",
 })
-_BASE64_CANDIDATE_RE = re.compile(r"\b[A-Za-z0-9+/]{12,}={0,2}\b")
+_BASE64_CANDIDATE_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/=])")
 
 
 class QueryRequest(BaseModel):
