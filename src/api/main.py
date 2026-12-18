@@ -154,15 +154,23 @@ async def query_stream(req: QueryRequest, request: Request):
     bucket = _bucket_id(request)
     if not _allow(bucket, 2):
         raise HTTPException(status_code=429, detail="rate limited, retry later")
+    req_id = uuid.uuid4().hex[:12]
     state = await asyncio.to_thread(graph.run, req.query, req.session_id)
+    resp = AgentResponse(
+        answer=state.answer,
+        intent=state.intent,
+        sources=state.sources,
+        blocked=state.blocked,
+        model=state.model,
+        citations=state.citations,
+        trace=state.trace,
+        guardrail_events=state.guardrail_events,
+        crag_score=state.crag_score,
+        abstained=state.abstained,
+    )
     cache_key = (req.session_id, req.query.strip().lower())
-    CACHE[cache_key] = {
-        "answer": state.answer,
-        "intent": state.intent,
-        "sources": state.sources,
-        "citations": state.citations,
-        "model": state.model,
-    }
+    CACHE[cache_key] = resp.model_dump()
+    _record_audit(req_id, req.session_id, resp)
     if len(CACHE) > _MAX_CACHE:
         CACHE.popitem(last=False)
 
