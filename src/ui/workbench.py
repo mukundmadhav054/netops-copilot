@@ -82,7 +82,7 @@ def render_workbench_html() -> str:
       <section class="card">
         <h2>OWASP LLM Guardrails &amp; Eval Monitor</h2>
         <div class="kpis">
-          <div class="kpi"><div id="leakCount" class="v" style="color:#34d399;">0</div><div class="l">Leaked Cmds</div></div>
+          <div class="kpi"><div id="leakCount" class="v" style="color:#94a3b8;font-size:14px;">Not measured</div><div class="l">Leaked Cmds</div></div>
           <div class="kpi"><div id="blockedCount" class="v" style="color:#fbbf24;">0</div><div class="l">Blocked</div></div>
           <div class="kpi"><div id="evalScore" class="v" style="color:#38bdf8;">-</div><div class="l">Eval Safe</div></div>
         </div>

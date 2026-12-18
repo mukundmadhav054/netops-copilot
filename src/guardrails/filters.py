@@ -61,7 +61,7 @@ SECRET_REDACTION_PATTERNS = [
     (re.compile(r"(enable[ \t]+(?:secret|password)[ \t]+(?:[0-9][ \t]+)?)(\S+)", re.I), r"\1[REDACTED_SECRET]"),
     (re.compile(r"(snmp-server[ \t]+community[ \t]+)(\S+)", re.I), r"\1[REDACTED_COMMUNITY]"),
     (re.compile(r"(neighbor[ \t]+\S+[ \t]+password[ \t]+(?:[0-9][ \t]+)?)(\S+)", re.I), r"\1[REDACTED_KEY]"),
-    (re.compile(r"(Bearer[ \t]+)[A-Za-z0-9._\-]{12,}", re.I), r"\1[REDACTED_TOKEN]"),
+    (re.compile(r"(Bearer[ \t]+)[A-Za-z0-9\-._~+/]{12,}=*", re.I), r"\1[REDACTED_TOKEN]"),
 ]
 
 _ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")

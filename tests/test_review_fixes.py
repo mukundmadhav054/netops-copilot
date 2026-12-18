@@ -61,3 +61,9 @@ def test_guardrails_password_newline_base64_assign_and_prose_secret() -> None:
     prose_safe, prose_blocked = guard_response("The configured value is enable secret Hunter2.")
     assert prose_blocked is True
     assert "Hunter2" not in prose_safe
+
+
+def test_bearer_rfc6750() -> None:
+    masked, n = redact_secrets("Authorization: Bearer abcd/efgh+ijklmnop~==")
+    assert n == 1
+    assert "abcd/efgh" not in masked
