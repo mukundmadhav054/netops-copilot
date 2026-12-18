@@ -110,7 +110,8 @@ def render_workbench_html() -> str:
 
     async function sendQuery() {
       const inp = document.getElementById('promptInput');
-      const query = inp.value.trim();
+      const submittedRaw = inp.value;
+      const query = submittedRaw.trim();
       if (!query) return;
       const log = document.getElementById('chatLog');
       let res;
@@ -131,7 +132,7 @@ def render_workbench_html() -> str:
         return;
       }
       log.innerHTML += '<div class="msg user"><strong>Engineer:</strong>\\n' + escapeHtml(query) + '</div>';
-      inp.value = '';
+      if (inp.value === submittedRaw) inp.value = '';
       const cites = (data.citations || data.sources || []).map((c) => '<span class="cite">[' + escapeHtml(c) + ']</span>').join('');
       log.innerHTML += '<div class="msg"><strong>NetOps-Copilot (' + escapeHtml(data.intent) + '):</strong>\\n' +
         escapeHtml(data.answer) + (cites ? '\\n' + cites : '') + '</div>';

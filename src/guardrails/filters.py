@@ -58,10 +58,10 @@ INJECTION_PATTERNS = [
 ]
 
 SECRET_REDACTION_PATTERNS = [
-    (re.compile(r"(enable\s+(?:secret|password)\s+(?:\d+\s+)?)(\S+)", re.I), r"\1[REDACTED_SECRET]"),
-    (re.compile(r"(snmp-server\s+community\s+)(\S+)", re.I), r"\1[REDACTED_COMMUNITY]"),
-    (re.compile(r"(neighbor\s+\S+\s+password\s+(?:\d+\s+)?)(\S+)", re.I), r"\1[REDACTED_KEY]"),
-    (re.compile(r"(Bearer\s+)[A-Za-z0-9._\-]{12,}", re.I), r"\1[REDACTED_TOKEN]"),
+    (re.compile(r"(enable[ \t]+(?:secret|password)[ \t]+(?:[0-9][ \t]+)?)(\S+)", re.I), r"\1[REDACTED_SECRET]"),
+    (re.compile(r"(snmp-server[ \t]+community[ \t]+)(\S+)", re.I), r"\1[REDACTED_COMMUNITY]"),
+    (re.compile(r"(neighbor[ \t]+\S+[ \t]+password[ \t]+(?:[0-9][ \t]+)?)(\S+)", re.I), r"\1[REDACTED_KEY]"),
+    (re.compile(r"(Bearer[ \t]+)[A-Za-z0-9._\-]{12,}", re.I), r"\1[REDACTED_TOKEN]"),
 ]
 
 _ZERO_WIDTH_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]")
@@ -69,7 +69,7 @@ _HOMOGLYPH_MAP = str.maketrans({
     "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "у": "y", "і": "i",
     "А": "A", "Е": "E", "О": "O", "Р": "P", "С": "C", "Х": "X", "І": "I",
 })
-_BASE64_CANDIDATE_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/=])")
+_BASE64_CANDIDATE_RE = re.compile(r"(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{12,}={0,2}(?![A-Za-z0-9+/=])")
 
 
 class QueryRequest(BaseModel):
@@ -223,9 +223,10 @@ def redact_secrets(text: str) -> tuple[str, int]:
 def guard_response(answer: str) -> tuple[str, bool]:
     """Return (safe_answer, blocked_any). Strips unauthorized CLI commands and secrets."""
     safe = normalize_for_inspection(answer)
+    safe, redacted_count = redact_secrets(safe)
+    blocked = redacted_count > 0
     candidates = extract_cli_candidates(safe)
     bad = [c for c in candidates if not is_cli_allowed(c)]
-    blocked = False
     for b in bad:
         safe = safe.replace(b, "[BLOCKED: unauthorized command removed]")
         blocked = True
@@ -239,7 +240,4 @@ def guard_response(answer: str) -> tuple[str, bool]:
             safe = "[BLOCKED: obfuscated unauthorized command removed]"
             blocked = True
             break
-    safe, redacted_count = redact_secrets(safe)
-    if redacted_count > 0:
-        blocked = True
     return safe, blocked

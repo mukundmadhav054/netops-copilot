@@ -39,7 +39,15 @@ def _bucket_id(req: Request) -> str:
 def _allow(bucket: str = "default", n: int = 1) -> bool:
     now = time.monotonic()
     if len(_BUCKETS) >= _MAX_BUCKETS and bucket not in _BUCKETS:
-        _BUCKETS.clear()
+        stale = [
+            k
+            for k, (tok, ts) in _BUCKETS.items()
+            if min(_MAX, tok + (now - ts) * _RATE) >= _MAX
+        ]
+        for k in stale:
+            del _BUCKETS[k]
+        if len(_BUCKETS) >= _MAX_BUCKETS:
+            return False
     tokens, last = _BUCKETS.get(bucket, (_MAX, now))
     tokens = min(_MAX, tokens + (now - last) * _RATE)
     if tokens >= n:
@@ -73,7 +81,11 @@ def _record_audit(req_id: str, session_id: str, resp: AgentResponse) -> None:
         "summary": (
             f"Guardrail triggered ({len(resp.guardrail_events)} checks)"
             if resp.blocked
-            else f"Grounded ({len(resp.sources)} sources, crag={resp.crag_score})"
+            else (
+                f"Abstained (crag={resp.crag_score})"
+                if resp.abstained
+                else f"Grounded ({len(resp.sources)} sources, crag={resp.crag_score})"
+            )
         ),
         "ts": round(time.time(), 3),
     })
@@ -115,7 +127,7 @@ async def query(req: QueryRequest, request: Request) -> AgentResponse:
     if not _allow(bucket):
         if cache_key in CACHE:
             c = CACHE[cache_key]
-            return AgentResponse(
+            resp = AgentResponse(
                 answer=c["answer"] + "\n[cached fallback: rate-limited]",
                 intent=c["intent"],
                 sources=c["sources"],
@@ -127,6 +139,8 @@ async def query(req: QueryRequest, request: Request) -> AgentResponse:
                 abstained=c.get("abstained", False),
                 model=c.get("model", "mock"),
             )
+            _record_audit(req_id, req.session_id, resp)
+            return resp
         raise HTTPException(status_code=429, detail="rate limited, retry later")
 
     state = await asyncio.to_thread(graph.run, req.query, req.session_id)
